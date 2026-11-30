@@ -1,6 +1,6 @@
 # Landscape Recognition from First Principles
 
-I built this project with João Leitão for Deep Learning at Instituto Superior Técnico. Our goal was to understand how models learn by implementing classifiers and backpropagation directly in NumPy. My two-epoch verification of the vectorized MLP reached **46.57%** test accuracy on the original six-class landscape split.
+I built this project with João Leitão for Deep Learning at Instituto Superior Técnico. Our goal was to understand how models learn by implementing classifiers and backpropagation directly in NumPy. My best-validation checkpoint reached **56.80%** test accuracy on the original six-class landscape split.
 
 ## Project
 
@@ -12,10 +12,10 @@ Download the [course landscape dataset](https://drive.google.com/file/d/16AzJIrm
 
 ```sh
 python -m pip install -r requirements.txt
-python hw1-q1.py mlp -epochs 2 -hidden_size 40 -data_path intel_landscapes.npz
+python hw1-q1.py mlp -epochs 16 -hidden_size 128 -learning_rate 0.02 -data_path intel_landscapes.npz
 ```
 
-The NumPy implementation includes stable cross-entropy, vectorized minibatch backpropagation, and explicit L2 regularization. Use `-batch_size 1` for online updates. The two-epoch verification on the original split reached **46.57% test accuracy**. The original PyTorch comparison is in `hw1-q2.py`.
+I use stable cross-entropy, vectorized minibatch backpropagation, and explicit L2 regularization. Use `-batch_size 1` for online updates. I select the checkpoint by validation accuracy and evaluate it on the test split. The updated 16-epoch run reached **56.80% test accuracy**. The earlier two-epoch run reached **46.57%**. The original PyTorch comparison is in `hw1-q2.py`.
 
 ### Verification run
 

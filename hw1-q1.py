@@ -3,6 +3,7 @@
 # Deep Learning Homework 1
 
 import argparse
+from copy import deepcopy
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -169,8 +170,8 @@ def main():
     parser.add_argument('-batch_size', type=int, default=32, help="NumPy MLP batch size; use 1 for online updates.")
     parser.add_argument('-data_path', type=str, default='intel_landscapes.npz',)
     opt = parser.parse_args()
-    if opt.batch_size < 1:
-        parser.error("-batch_size must be positive")
+    if opt.batch_size < 1 or opt.epochs < 1 or opt.hidden_size < 1:
+        parser.error("batch size, epochs, and hidden size must be positive")
 
     utils.configure_seed(seed=42)
 
@@ -194,6 +195,8 @@ def main():
     weight_norms = []
     valid_accs = []
     train_accs = []
+    best_validation = -1.0
+    best_model = None
 
     start = time.time()
 
@@ -224,6 +227,9 @@ def main():
         
         train_accs.append(model.evaluate(train_X, train_y))
         valid_accs.append(model.evaluate(dev_X, dev_y))
+        if valid_accs[-1] > best_validation:
+            best_validation = valid_accs[-1]
+            best_model = deepcopy(model)
         if opt.model == 'mlp':
             print('loss: {:.4f} | train acc: {:.4f} | val acc: {:.4f}'.format(
                 loss, train_accs[-1], valid_accs[-1],
@@ -239,6 +245,7 @@ def main():
             print('train acc: {:.4f} | val acc: {:.4f}'.format(
                  train_accs[-1], valid_accs[-1],
             ))
+    model = best_model
     elapsed_time = time.time() - start
     minutes = int(elapsed_time // 60)
     seconds = int(elapsed_time % 60)
