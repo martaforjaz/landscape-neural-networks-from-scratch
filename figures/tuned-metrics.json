@@ -9,5 +9,9 @@
   "spatial_features": {
     "best_validation_accuracy": 0.7714,
     "test_accuracy": 0.7733333333333333
+  },
+  "spatial_features_with_flip_augmentation": {
+    "best_validation_accuracy": 0.7913,
+    "test_accuracy": 0.7793333333333333
   }
 }

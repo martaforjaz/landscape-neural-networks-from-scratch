@@ -199,7 +199,11 @@ def main():
     parser.add_argument('-spatial_features', action='store_true',
                         help="Use NumPy RGB means and local gradient histograms.")
     parser.add_argument('-data_path', type=str, default='intel_landscapes.npz',)
+    parser.add_argument('-augment_flips', action='store_true',
+                        help="Add horizontally flipped training images to the spatial-feature MLP.")
     opt = parser.parse_args()
+    if opt.augment_flips and not opt.spatial_features:
+        parser.error("flip augmentation requires spatial features")
     if opt.batch_size < 1 or opt.epochs < 1 or opt.hidden_size < 1:
         parser.error("batch size, epochs, and hidden size must be positive")
     if not 0 <= opt.momentum < 1:
@@ -217,6 +221,10 @@ def main():
     dev_X, dev_y = data["dev"]
     test_X, test_y = data["test"]
     if opt.spatial_features:
+        if opt.augment_flips:
+            flipped = train_X.reshape(-1, 48, 48, 3)[:, :, ::-1, :].reshape(train_X.shape)
+            train_X = np.concatenate((train_X, flipped))
+            train_y = np.tile(train_y, 2)
         train_X, dev_X, test_X = (
             np.concatenate([spatial_features(batch) for batch in np.array_split(images, 16)])
             for images in (train_X, dev_X, test_X)
