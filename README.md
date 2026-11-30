@@ -8,4 +8,17 @@ Implemented perceptron, logistic regression, and multilayer perceptron classifie
 
 ## Reproduce
 
-Install dependencies with `python -m pip install -r requirements.txt`. The original entry points are `hw1-q1.py` and `hw1-q2.py`. They depend on the course dataset which is required separately. The NumPy MLP branch was restored in this portfolio copy and checked on synthetic data. The experiment has not been rerun.
+Download the [course landscape dataset](https://drive.google.com/file/d/16AzJIrmra4qWdY7wU9N1ew4bwadmNt4j/view), save it as `intel_landscapes.npz`, and run:
+
+```sh
+python -m pip install -r requirements.txt
+python hw1-q1.py mlp -epochs 2 -hidden_size 40 -data_path intel_landscapes.npz
+```
+
+The NumPy implementation includes stable cross-entropy, vectorized minibatch backpropagation, and explicit L2 regularization. Use `-batch_size 1` for online updates. The two-epoch verification on the original split reached **46.57% test accuracy**. The original PyTorch comparison is in `hw1-q2.py`.
+
+### Verification run
+
+![Accuracy by epoch on the original course split](figures/verification.png)
+
+[Vector figure](figures/verification.pdf)

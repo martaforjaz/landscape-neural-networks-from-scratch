@@ -82,11 +82,34 @@ class MLP(LinearModel):
         hidden = np.maximum(X @ self.input_weights.T, 0)
         return (hidden @ self.output_weights.T).argmax(axis=1)
 
+    def train_epoch(self, X, y, learning_rate=0.001, l2_penalty=0.0, batch_size=32):
+        loss = 0.0
+        for start in range(0, len(y), batch_size):
+            features = X[start:start + batch_size]
+            labels = y[start:start + batch_size]
+            activation = features @ self.input_weights.T
+            hidden = np.maximum(activation, 0)
+            logits = hidden @ self.output_weights.T
+            shifted = logits - logits.max(axis=1, keepdims=True)
+            probabilities = np.exp(shifted)
+            denominators = probabilities.sum(axis=1, keepdims=True)
+            row = np.arange(labels.size)
+            loss += (np.log(denominators[:, 0]) - shifted[row, labels]).sum()
+            error = probabilities / denominators
+            error[row, labels] -= 1
+            error /= labels.size
+            hidden_error = (error @ self.output_weights) * (activation > 0)
+            self.output_weights -= learning_rate * (error.T @ hidden + l2_penalty * self.output_weights)
+            self.input_weights -= learning_rate * (hidden_error.T @ features + l2_penalty * self.input_weights)
+        return loss / len(y)
+
     def update_weight(self, x_i, y_i, learning_rate=0.001, l2_penalty=0.0, **kwargs):
         activation = self.input_weights @ x_i
         hidden = np.maximum(activation, 0)
         logits = self.output_weights @ hidden
-        probabilities = np.exp(logits - logits.max())
+        shifted = logits - logits.max()
+        probabilities = np.exp(shifted)
+        loss = np.log(probabilities.sum()) - shifted[y_i]
         error = probabilities / probabilities.sum()
         error[y_i] -= 1
         hidden_error = (self.output_weights.T @ error) * (activation > 0)
@@ -94,6 +117,7 @@ class MLP(LinearModel):
             np.outer(error, hidden) + l2_penalty * self.output_weights)
         self.input_weights -= learning_rate * (
             np.outer(hidden_error, x_i) + l2_penalty * self.input_weights)
+        return loss
         
 
 def plot(epochs, train_accs, val_accs, filename=None):
@@ -142,8 +166,11 @@ def main():
                         help="""Learning rate for parameter updates (needed for
                         logistic regression and MLP, but not perceptron)""")
     parser.add_argument('-l2_penalty', type=float, default=0.0,)
+    parser.add_argument('-batch_size', type=int, default=32, help="NumPy MLP batch size; use 1 for online updates.")
     parser.add_argument('-data_path', type=str, default='intel_landscapes.npz',)
     opt = parser.parse_args()
+    if opt.batch_size < 1:
+        parser.error("-batch_size must be positive")
 
     utils.configure_seed(seed=42)
 
@@ -183,7 +210,9 @@ def main():
             loss = model.train_epoch(
                 train_X,
                 train_y,
-                learning_rate=opt.learning_rate
+                learning_rate=opt.learning_rate,
+                l2_penalty=opt.l2_penalty,
+                batch_size=opt.batch_size,
             )
         else:
             model.train_epoch(
