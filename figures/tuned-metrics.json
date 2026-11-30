@@ -13,5 +13,14 @@
   "spatial_features_with_flip_augmentation": {
     "best_validation_accuracy": 0.7913,
     "test_accuracy": 0.7793333333333333
-  }
+  },
+  "multiscale_direct_inference": {
+    "best_validation_accuracy": 0.8091,
+    "test_accuracy": 0.8033333333333333
+  },
+  "multiscale_flip_average": {
+    "best_validation_accuracy": 0.8191,
+    "test_accuracy": 0.822
+  },
+  "selected_multiscale_inference": "flip_average"
 }
