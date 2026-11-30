@@ -22,3 +22,9 @@ The NumPy implementation includes stable cross-entropy, vectorized minibatch bac
 ![Accuracy by epoch on the original course split](figures/verification.png)
 
 [Vector figure](figures/verification.pdf)
+
+## Example and metrics
+
+![Visual example and verification metrics](figures/example-and-metrics.svg)
+
+Panel A shows a single example from the linked course dataset. Panel B reports the short verification run on the original split. [Vector PDF](figures/example-and-metrics.pdf). Figures follow [figures4papers](https://github.com/ChenLiu-1996/figures4papers) conventions.
