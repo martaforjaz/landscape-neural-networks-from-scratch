@@ -1,4 +1,13 @@
 {
-  "best_validation_accuracy": 0.5819,
-  "test_accuracy": 0.568
+  "baseline_raw_pixels": {
+    "best_validation_accuracy": 0.5819,
+    "test_accuracy": 0.568
+  },
+  "raw_pixels_with_momentum": {
+    "test_accuracy": 0.5993
+  },
+  "spatial_features": {
+    "best_validation_accuracy": 0.7714,
+    "test_accuracy": 0.7733333333333333
+  }
 }

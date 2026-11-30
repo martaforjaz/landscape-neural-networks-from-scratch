@@ -73,11 +73,14 @@ class LogisticRegression(LinearModel):
 class MLP(LinearModel):
     """One hidden ReLU layer with explicit cross-entropy backpropagation."""
 
-    def __init__(self, n_classes, n_features, hidden_size):
+    def __init__(self, n_classes, n_features, hidden_size, momentum=0.0):
         self.input_weights = np.random.normal(
             0, np.sqrt(2 / n_features), (hidden_size, n_features))
         self.output_weights = np.random.normal(
             0, np.sqrt(2 / hidden_size), (n_classes, hidden_size))
+        self.momentum = momentum
+        self.input_velocity = np.zeros_like(self.input_weights)
+        self.output_velocity = np.zeros_like(self.output_weights)
 
     def predict(self, X):
         hidden = np.maximum(X @ self.input_weights.T, 0)
@@ -100,8 +103,12 @@ class MLP(LinearModel):
             error[row, labels] -= 1
             error /= labels.size
             hidden_error = (error @ self.output_weights) * (activation > 0)
-            self.output_weights -= learning_rate * (error.T @ hidden + l2_penalty * self.output_weights)
-            self.input_weights -= learning_rate * (hidden_error.T @ features + l2_penalty * self.input_weights)
+            self.output_velocity *= self.momentum
+            self.output_velocity += error.T @ hidden + l2_penalty * self.output_weights
+            self.input_velocity *= self.momentum
+            self.input_velocity += hidden_error.T @ features + l2_penalty * self.input_weights
+            self.output_weights -= learning_rate * self.output_velocity
+            self.input_weights -= learning_rate * self.input_velocity
         return loss / len(y)
 
     def update_weight(self, x_i, y_i, learning_rate=0.001, l2_penalty=0.0, **kwargs):
@@ -151,6 +158,24 @@ def plot_w_norm(epochs, w_norms, filename=None):
     plt.show()
 
 
+def spatial_features(flat_images):
+    """Combine local RGB means with cell-normalized gradient histograms."""
+    images = flat_images.reshape(-1, 48, 48, 3).astype(np.float32)
+    color = images.reshape(-1, 12, 4, 12, 4, 3).mean(axis=(2, 4)).reshape(len(images), -1)
+    gray = images @ np.array([.299, .587, .114], dtype=np.float32)
+    dy, dx = np.gradient(gray, axis=(1, 2))
+    angle = (np.arctan2(dy, dx) % np.pi) * (9 / np.pi)
+    lower = angle.astype(np.int32) % 9
+    fraction = angle - np.floor(angle)
+    magnitude = np.hypot(dx, dy)
+    cells = np.zeros((len(images), 6, 6, 9), dtype=np.float32)
+    for k in range(9):
+        contribution = magnitude * ((lower == k) * (1 - fraction) + ((lower + 1) % 9 == k) * fraction)
+        cells[..., k] = contribution.reshape(-1, 6, 8, 6, 8).sum(axis=(2, 4))
+    cells /= np.sqrt((cells * cells).sum(axis=-1, keepdims=True) + 1e-6)
+    return np.column_stack((color, cells.reshape(len(images), -1)))
+
+
 def main():
     import utils
     parser = argparse.ArgumentParser()
@@ -168,10 +193,21 @@ def main():
                         logistic regression and MLP, but not perceptron)""")
     parser.add_argument('-l2_penalty', type=float, default=0.0,)
     parser.add_argument('-batch_size', type=int, default=32, help="NumPy MLP batch size; use 1 for online updates.")
+    parser.add_argument('-momentum', type=float, default=0.0)
+    parser.add_argument('-standardize_rgb', action='store_true',
+                        help="Standardize RGB channels using training images only.")
+    parser.add_argument('-spatial_features', action='store_true',
+                        help="Use NumPy RGB means and local gradient histograms.")
     parser.add_argument('-data_path', type=str, default='intel_landscapes.npz',)
     opt = parser.parse_args()
     if opt.batch_size < 1 or opt.epochs < 1 or opt.hidden_size < 1:
         parser.error("batch size, epochs, and hidden size must be positive")
+    if not 0 <= opt.momentum < 1:
+        parser.error("momentum must be between zero and one")
+    if (opt.standardize_rgb or opt.spatial_features) and opt.model != 'mlp':
+        parser.error("feature preprocessing is available for the MLP")
+    if opt.spatial_features and opt.standardize_rgb:
+        parser.error("spatial features are standardized separately")
 
     utils.configure_seed(seed=42)
 
@@ -180,6 +216,22 @@ def main():
     train_X, train_y = data["train"]
     dev_X, dev_y = data["dev"]
     test_X, test_y = data["test"]
+    if opt.spatial_features:
+        train_X, dev_X, test_X = (
+            np.concatenate([spatial_features(batch) for batch in np.array_split(images, 16)])
+            for images in (train_X, dev_X, test_X)
+        )
+        mean = train_X.mean(axis=0)
+        scale = np.maximum(train_X.std(axis=0), 1e-6)
+        train_X, dev_X, test_X = ((images - mean) / scale for images in (train_X, dev_X, test_X))
+    elif opt.standardize_rgb:
+        rgb = train_X.reshape(-1, 3)
+        mean = rgb.mean(axis=0)
+        scale = np.maximum(rgb.std(axis=0), 1e-6)
+        train_X, dev_X, test_X = (
+            ((images.reshape(-1, 3) - mean) / scale).reshape(images.shape)
+            for images in (train_X, dev_X, test_X)
+        )
     n_classes = np.unique(train_y).size
     n_feats = train_X.shape[1]
 
@@ -189,7 +241,7 @@ def main():
     elif opt.model == 'logistic_regression':
         model = LogisticRegression(n_classes, n_feats)
     else:
-        model = MLP(n_classes, n_feats, opt.hidden_size)
+        model = MLP(n_classes, n_feats, opt.hidden_size, momentum=opt.momentum)
     epochs = np.arange(1, opt.epochs + 1)
     train_loss = []
     weight_norms = []
